@@ -233,9 +233,13 @@ function adminActionSiteSettings(array $post): string {
 
         // 首页补拉预算（秒）。免费空间网关超时差异很大（3/5/10/30 秒），
         // 写死 6 秒在 3 秒超时的主机上照样撞 502 —— 所以暴露成可配置项。
-        $wb = intval($post['warm_budget'] ?? 6);
+        // ★ 1.5.7：缺省取 VodClient::WARM_BUDGET_DEFAULT（2），上限按
+        //   WARM_BUDGET_MAX（2）钳制 —— 原来缺省 6、上限 30，与 UI 的
+        //   0/1/2 三档和读取处的 2.5 钳制各说各话。
+        $wb = intval($post['warm_budget'] ?? (int) VodClient::WARM_BUDGET_DEFAULT);
         if ($wb < 0) { $wb = 0; }
-        if ($wb > 30) { $wb = 30; }
+        $wbMax = (int) ceil(VodClient::WARM_BUDGET_MAX);
+        if ($wb > $wbMax) { $wb = $wbMax; }
         setSetting('warm_budget', (string) $wb);
 
         return $cols > 0
@@ -312,6 +316,10 @@ function adminActionDetectImgHost(array $post): string {
         foreach ($found as $h) {
             learnImgHost($id, $h);
         }
+        // ★ 1.5.7：learnImgHost 现在把 pcClear 推迟到请求末（一次请求只清一次），
+        //   而这里是 admin.php 的 POST 请求 —— 跑完前面所有循环后缓存还没作废。
+        //   立刻清一次，让「识别图域」按钮的结果在本次响应之后就生效。
+        pcClear();
         return '✅ 识别到图片域名：' . implode('、', $found)
             . '（已写入白名单，可回到编辑表单查看）';
 }

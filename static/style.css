@@ -18,7 +18,12 @@
     --shadow: 0 4px 20px rgba(0, 0, 0, .35);
     --cover-ratio: 150%;          /* 后台"模板编辑"可调：封面高度比例（2:3 竖图） */
     --columns: 5;                 /* 后台"模板编辑"可调：列表列数 */
-    --list-columns: 5;
+    /* ⚠ 1.5.7：这里**不能**写 `--list-columns: 5`。
+       `--list-columns` 的语义是「后台站点设置・列表列数的显式覆盖」，
+       只有选了 1~8 时 header.php 才会注入它。写死在 :root 里 =
+       「跟随模板默认」时它照样已定义 → `var(--list-columns, var(--bili-columns, 5))`
+       的第一个回退参数永远走不到 → 各模板 theme.json 的 columns 全部失效
+       （netflix 4 列被压成 5 列）。没注入时交给回退链 `var(--columns, 5)`。 */
 }
 
 @media (prefers-color-scheme: light) {

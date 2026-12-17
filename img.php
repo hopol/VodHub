@@ -367,11 +367,17 @@ const IMG_MAX_REDIRS = 3;
 //   也不判 Content-Length 就落盘。于是一个 200 MB 的「图片」可以直接
 //   吃掉 1 GB 配额的一半 / 触发内存耗尽，而 GC 5 分钟才跑一次。
 //
-//   两道防线：
-//     ① `Content-Length` 超限 → 直接 413（不下载）；
-//     ② 下载过程中累加，超限即中止（应对 chunked / 伪造 Content-Length）。
+//   三道防线（1.5.7 补齐第 ② 条 —— 原先只写了「下载过程中累加」这句注释，
+//   代码里没有写回调，chunked 响应照样会被完整读进内存后才在事后被 strlen 拒掉）：
+//     ① `Content-Length` 超限 → 直接 413（见 CURLOPT_MAXFILESIZE，不下载）；
+//     ② **下载中途**：`CURLOPT_WRITEFUNCTION` 累计字节数，超限时返回 0 让 curl
+//        立刻中止传输（应对 chunked / 伪造 Content-Length）→ 下面收尾统一报 413；
+//     ③ 事后 `strlen($body)` 复验（留作最后一道）。
 //   封面图正常在 100 KB 量级，5 MB 已经是极宽松的上限。
 const IMG_MAX_BYTES = 5 * 1024 * 1024;
+
+/** 下载中途超限标记（写回调里置 1，收尾据此报 413） */
+$imgTooLarge = false;
 
 // --- 3. 拉取图片（含**手动**重定向跟随） ---
 //
@@ -450,11 +456,31 @@ do {
         'Accept: image/avif,image/webp,image/apng,image/*,*/*;q=0.8',
     ]);
 
+    // ★ 1.5.7：下载中途熔断。累计收到超过 IMG_MAX_BYTES 的字节就返回 0，
+    //   curl 立刻中止传输（不再把 chunked 响应整个读进内存）。
+    //   返回 0 时 curl_exec() 返回 false，但真正原因记在 $imgTooLarge 里。
+    $imgBuf = '';
+    $imgTooLarge = false;
+    curl_setopt($ch, CURLOPT_WRITEFUNCTION, static function ($ch, string $chunk) use (&$imgBuf, &$imgTooLarge): int {
+        $imgBuf .= $chunk;
+        if (strlen($imgBuf) > IMG_MAX_BYTES) {
+            $imgTooLarge = true;
+            return 0;   // 非预期长度 → libcurl 中止传输
+        }
+        return strlen($chunk);
+    });
+
     $respBody   = curl_exec($ch);
     $code       = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE);
     $type       = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
     $redirectTo = (string) curl_getinfo($ch, CURLINFO_REDIRECT_URL);
     curl_close($ch);
+    if ($imgTooLarge) {
+        imgFail(413, 'image too large (> ' . IMG_MAX_BYTES . ' bytes, aborted mid-download)');
+    }
+    if ($respBody !== false) {
+        $respBody = $imgBuf;   // 写回调接管后 curl_exec 返回 true（1），内容在 $imgBuf
+    }
 
     if ($code >= 300 && $code < 400 && $redirectTo !== '') {
         if ($remaining <= 0) {

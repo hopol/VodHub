@@ -462,6 +462,15 @@ function learnImgHost(int $sourceId, string $host): bool {
     // 前台封面是否走 img.php 代理正是由它决定（coverUrl() 读 img_proxy，
     // img.php 按 img_hosts 放行），白名单变了却留着旧静态页，
     // 表现就是「后台识别到图片域名了，前台封面还是裂图」。
-    pcClear();
+    //
+    // ★ 1.5.7：一次 img.php 请求可能连续学到多个 host（重定向链 / 一页多图），
+    //   逐个 pcClear() 会把全站静态缓存反复清掉。这里改走「requests 末尾统一清」——
+    //   注册 shutdown 只在真正停过页时才触发一次 pcClear()。
+    if (empty($GLOBALS['__img_host_dirty'])) {
+        $GLOBALS['__img_host_dirty'] = true;
+        register_shutdown_function(static function (): void {
+            pcClear();
+        });
+    }
     return true;
 }

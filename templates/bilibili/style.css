@@ -133,9 +133,12 @@ body {
     gap: 16px;
 }
 
-@media (max-width: 1024px) { .vod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 768px)  { .vod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 480px)  { .vod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 1.5.7：窄屏列数不能写死 —— 写死的字面量会盖掉 --list-columns（后台列数设置）
+   与 --bili-columns（模板编辑器）。用 cascade 顺序 + 上限夹紧：先让窄屏
+   用 min(变量, 设计列数) 收敛，用户设了大列数时窄屏也不会比设计更挤。 */
+@media (max-width: 1024px) { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--bili-columns, 5)), 4), minmax(0, 1fr)); } }
+@media (max-width: 768px)  { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--bili-columns, 5)), 3), minmax(0, 1fr)); } }
+@media (max-width: 480px)  { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--bili-columns, 5)), 2), minmax(0, 1fr)); } }
 
 /* ============================= 首页区块 ============================= */
 

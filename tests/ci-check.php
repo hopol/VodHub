@@ -8,7 +8,7 @@
  *
  * 做两件事：
  *   ① 读 tests/run.php --json 的输出，核对 pass + fails == total；
- *   ② 验证「测试本身有效」——故意改坏 13 处，确认每一处都会让测试变红。
+ *   ② 验证「测试本身有效」——故意改坏 14 处，确认每一处都会让测试变红。
  *
  * 第 ② 条的理由：**一个不会变红的测试等于没有测试。**
  * 本项目踩过：`global $_ADMIN_ACTION_MAP;` 被注释掉时，
@@ -345,6 +345,18 @@ $injections = [
         'file'  => '.github/workflows/ci.yml',
         'find'  => '          required="theme.json"',
         'repl'  => '          required="theme.json header.php"',
+    ],
+    // ═══════════════════════ 1.5.7 新增的一条 ═══════════════════════
+    //   1.5.7 把 verifyCsrf 的签名从 ?string 放开（与 1.5.6 修 h() 同类：
+    //   表单 csrf[]=x → $_POST['csrf'] 是数组 → 签名收 ?string 就是致命 TypeError/
+    //   空体 500）。注入回 ?string，测试必须如期变红（test_security 的
+    //   「verifyCsrf 收数组不再抛 TypeError」会失败并带 TypeError）。
+    [
+        'name'  => '把 verifyCsrf 的签名改回 ?string（复现 1.5.6 式 TypeError 500）',
+        'apply' => null,
+        'file'  => 'includes/auth.php',
+        'find'  => 'function verifyCsrf($token): bool {',
+        'repl'  => 'function verifyCsrf(?string $token): bool {',
     ],
 ];
 

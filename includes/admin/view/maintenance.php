@@ -55,7 +55,7 @@
             <label class="field">
                 <span>首页补拉预算（秒）</span>
                 <select name="warm_budget">
-                    <?php $curWb = max(0, intval(setting('warm_budget', '2'))); ?>
+                    <?php $curWb = max(0, intval(setting('warm_budget', (string) (int) VodClient::WARM_BUDGET_DEFAULT))); ?>
                     <option value="0" <?= $curWb === 0 ? 'selected' : '' ?>>0（不自动补拉）</option>
                     <?php foreach ([1, 2] as $w): ?>
                         <option value="<?= $w ?>" <?= $curWb === $w ? 'selected' : '' ?>><?= $w ?> 秒<?= $w === 2 ? '（推荐）' : '' ?></option>

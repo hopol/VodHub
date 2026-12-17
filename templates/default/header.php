@@ -23,7 +23,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="referrer" content="no-referrer">
     <title><?= h($pageTitle ?? $siteTitle) ?> - <?= h($siteTitle) ?></title>
-    <link rel="stylesheet" href="static/style.css">
+    <link rel="stylesheet" href="static/style.css?v=<?= h(APP_VERSION) ?>">
     <?php if (intval($tplMeta['adminColumns']) > 0): ?>
     <!-- 站点设置覆盖列数：优先级最高 -->
     <style>:root { --list-columns: <?= h((string) $tplMeta['adminColumns']) ?>; }</style>
@@ -32,7 +32,7 @@
     <?php if (!empty($tplMeta['style'])): ?>
     <!-- 主题样式表（theme.json 的 style 键）。必须在①之后、③之前：它要压过
          站点设置的列数，但又要被后台模板编辑器写入的变量压过。 -->
-    <link rel="stylesheet" href="<?= h($tplMeta['style']) ?>">
+    <link rel="stylesheet" href="<?= h($tplMeta['style']) ?>?v=<?= h(APP_VERSION) ?>">
     <?php endif; ?>
     <?php if (!empty($tplMeta['vars'])): ?>
     <!-- 后台模板编辑器写入的 CSS 变量覆盖 -->

@@ -25,10 +25,18 @@ if (!$source || !$source['enabled']) {
     $source = null;
 }
 
+// ★ 1.5.7：不再每页多打一次 getTypes()。
+//   上游 ac=detail 的响应通常自带 `class`（分类表），与 ac=list 是同一份数据 ——
+//   先用它；只有拿不到（且需要分类名/筛选条）时才回退到 getTypes()。
+//   原来无条件 `getList()` + `getTypes()` 各走一次 request()：每页两次
+//   is_file + filemtime + file_get_contents + json_decode（分类缓存 24h 也一样）。
 if ($source) {
     $client = new VodClient($source['api_url']);
     $data   = $client->getList($typeId, $page);
-    $types  = $client->getTypes();
+    $types  = (is_array($data['class'] ?? null) && $data['class']) ? $data['class'] : [];
+    if (!$types) {
+        $types = $client->getTypes();
+    }
 } else {
     $data = ['list' => [], 'pagecount' => 1, 'total' => 0, 'limit' => 20, 'page' => $page];
     $types = [];
@@ -56,6 +64,10 @@ if ($source && $client->lastMsg() !== '') {
 }
 // 分类拿不到 → 筛选条消失，同样是残页（分类是 24h 缓存的，正常不该空）
 if ($source && !$types) {
+    // ⚠ 1.5.7：与首页的残页判据同一口径 —— 首页已改成「**全部源**都没分类才标」
+    //   （1.5.6），列表页这里原先仍是「这一个源没分类就标」：15 个源里只要
+    //   一个源不返回 class，所有列表页都永远不写静态缓存，0-EP 直出直接失效。
+    //   列表页只有单一数据源，所以判据就是「data 也没带 class、getTypes() 也空」。
     pcVolatile();
 }
 
@@ -67,6 +79,7 @@ $pageTitle = ($curName !== '全部' ? $curName . ' - ' : '') . ($source ? $sourc
 //   ⚠ 只在「源真的不存在」时 404；「分类下没片」是正常状态，仍是 200。
 if (!$source) {
     http_response_code(404);
+    pcVolatile();   // ★ 1.5.7：404 空态不得写静态缓存（理由同 play.php）
 }
 
 renderTemplate('list', [

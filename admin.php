@@ -373,6 +373,6 @@ $editingGroup = $editGid > 0 ? getGroup($editGid) : null;
 </footer>
 <!-- ★ 1.5.6：后台也要加载 app.js —— 它里面有「#adminMsg 3 秒后淡出」那段，
      而 admin.php 此前根本没有 <script>，那段一直是死代码（消息永远不淡出）。 -->
-<script src="static/app.js"></script>
+<script src="static/app.js?v=<?= h(APP_VERSION) ?>"></script>
 </body>
 </html>

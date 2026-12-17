@@ -5,6 +5,43 @@
 格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [1.5.7] - 2026-12-17
+
+**复查 1.5.6 后的批量修复**（清单见 `VodHub_1.5.6_复查报告.md`）：2 个 P1、6 个 P2、若干 P3。
+无数据库变更、无 schema 变更；升级只需覆盖文件。
+
+### P1
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 1 | `verifyCsrf(?string $token)` 收数组会抛 TypeError（`csrf[]=x` → 空体 500，与 1.5.6 修的 `h()` 同类） | 签名收 mixed，非字符串 → 返回 false |
+| 2 | `static/style.css` 的 `:root` 写死 `--list-columns: 5`，让「跟随模板默认」对非 default 模板失效（netflix 4 列被压成 5 列） | 删掉那一行；未注入时走 `var(--columns, 5)` 回退链 |
+
+### P2
+
+| # | 问题 | 修法 |
+|---|---|---|
+| 3 | `img.php` 体积上限只有「Content-Length 预检 + 事后 strlen」，chunked 响应会把整段读进内存 | 加 `CURLOPT_WRITEFUNCTION` 写回调累计，超限返回 0 让 curl 立刻中止 → 413 |
+| 4 | `list.php` 每页多打一次 `getTypes()`（分类缓存 24h 也要读一次） | 先用 detail 响应自带的 `class`；拿不到才回退 `getTypes()` |
+| 5 | `warm_budget` 三处默认值不一致（6 / 2 / 6），保存允许 30 但读取钳到 2.5 | 统一到 `VodClient::WARM_BUDGET_DEFAULT = 2` / `WARM_BUDGET_MAX = 2`，保存按常量钳制，UI 读同一常量 |
+| 6 | `templates/netflix`/`iqiyi`/`bilibili` 的 `@media` 硬编码列数，与 theme.json 的 columns 脱节 | 改成 `repeat(min(var(--list-columns, …), N), …)` |
+| 7 | 静态资源（css/js）无 `?v=APP_VERSION`，配合 7/30 天缓存，升级后老访客拿旧文件 | header/footer/admin/player_script 的 href/src 都加 `?v=<?= h(APP_VERSION) ?>` |
+| 8 | 1.5.6 新增的 4 个 P0 没有进入注入回归（ci-check 仍 13 条） | 加 1 条（verifyCsrf 签名回 ?string）→ 14 条；新增 8 条 1.5.7 行为测试 |
+| 9 | 404 空态页（play 的「影片不存在」/ list 的「数据源不存在」）会被写成静态 HTML 并以 200 直出 | 两个 404 分支都补 `pcVolatile()` |
+| 10 | `docs/lowpower.md` 一段引用块被 `*` 列表符截断（渲染错乱） | 把那 5 行的 ` * ` 改回 `> ` |
+
+### P3
+
+- `learnImgHost` 不再每次命中都 `pcClear()`：请求末统一清一次（`register_shutdown_function`）；后台「识别图域」循环后立即 `pcClear()` 保证本次生效
+- `tplVarValidate('px','20px')` / `('percent','56.25%')` 接受带单位写法（编辑器回填已去单位，但手输常带单位）
+- `templates/default/header.php` / `footer.php` / `admin.php` / `player_script.php` 的资源版本号
+- `includes/admin/view/access.php` 头注释改正（不再照抄别的片段的变量名）
+- `docs/configuration.md` 去掉过期的「7 组 RewriteCond -f」数字
+- `tests/README.md` 说明 1.5.6 起 `.htaccess` 已拦 `^tests/`（浏览器直跑需临时放开）
+- README 部署载荷更新为约 0.87 MB（实测 905,098 字节；去掉 hls.js 530 KB）
+
+---
+
 ## [1.5.6] - 2026-11-16
 
 **一次全量源码复查后的批量修复：4 个 P0、12 个 P1、若干 P2。**

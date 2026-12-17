@@ -169,13 +169,18 @@ function tplVarKind(string $value): string {
 
 /** 校验并规范化一个样式值；不合法返回 null */
 function tplVarValidate(string $kind, string $val): ?string {
+    $val = trim($val);
     switch ($kind) {
         case 'color':
             return preg_match('/^#[0-9a-fA-F]{3,8}$/', $val) ? $val : null;
         case 'px':
-            return preg_match('/^\d{1,3}(\.\d+)?$/', $val) ? $val . 'px' : null;
+            // ★ 1.5.7：先容忍带单位写法（`20px`）—— 编辑器回填时剥了单位，
+            //   但用户手输常见写法是带单位的；原来直接拒掉 →「没有有效值被保存」。
+            $v = preg_replace('/px$/i', '', $val) ?? $val;
+            return preg_match('/^\d{1,3}(\.\d+)?$/', $v) ? $v . 'px' : null;
         case 'percent':
-            return preg_match('/^\d{1,3}(\.\d+)?$/', $val) ? $val . '%' : null;
+            $v = rtrim($val, '%');
+            return preg_match('/^\d{1,3}(\.\d+)?$/', $v) ? $v . '%' : null;
         case 'int':
             return preg_match('/^[1-8]$/', $val) ? $val : null;
         default:

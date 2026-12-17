@@ -764,5 +764,97 @@ t('【1.5.6】会话开了 strict_mode（防会话固定）', static function ()
         '必须在 session_start() 之前开 strict_mode');
 });
 
+// ==================================================================
+// 九、1.5.7 复查修复
+// ==================================================================
+
+group('1.5.7 复查修复');
+
+t('【1.5.7】verifyCsrf 收数组不再抛 TypeError（与 h() 同类）', static function (): void {
+    // 行为断言：直接调，必然返回 false（不能 TypeError）
+    ok(verifyCsrf(['x']) === false, 'verifyCsrf(数组) 必须返回 false，不能抛 TypeError');
+    ok(verifyCsrf(null) === false, 'verifyCsrf(null) 必须返回 false');
+    ok(verifyCsrf('') === false, 'verifyCsrf 空串必须返回 false');
+    ok(verifyCsrf(123) === false, 'verifyCsrf 非字符串必须返回 false');
+    // 签名不再收窄成 ?string
+    $src = t_code('includes/auth.php');
+    ok(!str_contains($src, 'function verifyCsrf(?string $token)'),
+        'verifyCsrf 的签名不得再收窄成 ?string（会抛 TypeError）');
+});
+
+t('【1.5.7】img.php 下载中途熔断（CURLOPT_WRITEFUNCTION）', static function (): void {
+    $src = t_code('img.php');
+    ok(str_contains($src, 'CURLOPT_WRITEFUNCTION'), '必须有写回调——否则 chunked 响应会整段读进内存');
+    ok(str_contains($src, 'imgFail(413'), '必须在超限时返回 413');
+    ok(str_contains($src, '$imgTooLarge'), '应有超限标记');
+});
+
+t('【1.5.7】warm_budget 默认值三处一致（client / UI / 保存）', static function (): void {
+    $c = t_code('includes/client.php');
+    $m = t_code('includes/admin/view/maintenance.php');
+    $a = t_code('includes/admin-actions.php');
+    ok(str_contains($c, 'public const WARM_BUDGET_DEFAULT'), 'client.php 应有公开常量');
+    ok(str_contains($m, 'WARM_BUDGET_DEFAULT'), 'UI 应读同一常量（不再是字面 2）');
+    ok(str_contains($a, 'WARM_BUDGET_DEFAULT'), '保存缺省应读同一常量（不再是字面 6）');
+    ok(str_contains($a, 'WARM_BUDGET_MAX'), '保存上限应按 WARM_BUDGET_MAX 钳制');
+    ok(!preg_match('/intval\(\$post\[.warm_budget.\]\s*\?\?\s*6\)/', $a),
+        '保存处的缺省值不得再写死 6');
+});
+
+t('【1.5.7】static/style.css 不再定义 --list-columns（否则「跟随模板默认」失效）', static function () use ($root): void {
+    $css = (string) file_get_contents($root . '/static/style.css');
+    // 先剥掉 CSS 注释（我们在 :root 里留了一行说明，不能把注释也算成定义）
+    $css = (string) preg_replace('!/\*.*?\*/!s', '', $css);
+    ok(!preg_match('/--list-columns\s*:/', $css),
+        'static/style.css 不得定义 --list-columns —— 它会让所有模板的回退链失效（netflix 被压成 5 列）');
+});
+
+t('【1.5.7】模板窄屏媒体查询不再写死字面量列数', static function () use ($root): void {
+    foreach (['bilibili', 'iqiyi', 'netflix'] as $tpl) {
+        $css = (string) file_get_contents($root . '/templates/' . $tpl . '/style.css');
+        ok(!preg_match('/@media[^{]*\{[^}]*grid-template-columns:\s*repeat\(\d/', $css),
+            $tpl . ' 的 @media 不得写死 repeat(N, …) —— 要跟随变量');
+        ok(str_contains($css, 'min(var(--list-columns'), $tpl . ' 的窄屏应有 min(var(--list-columns…))');
+    }
+});
+
+t('【1.5.7】template 编辑器校验接受带单位的写法', static function (): void {
+    eq('20px', tplVarValidate('px', '20px'));
+    eq('20px', tplVarValidate('px', '20'));
+    eq('56.25%', tplVarValidate('percent', '56.25%'));
+    eq('8', tplVarValidate('int', '8'));
+    eq(null, tplVarValidate('px', 'abc'));
+});
+
+t('【1.5.7】404 空态不写页面缓存（play / list 都要 pcVolatile）', static function (): void {
+    $p = t_code('play.php');
+    $l = t_code('list.php');
+    ok(preg_match('~http_response_code\(404\);\s*(?://[^\n]*\n\s*)*pcVolatile\(\);~', $p) === 1,
+        'play.php 的 404 分支必须跟一个 pcVolatile()');
+    ok(preg_match('~http_response_code\(404\);\s*(?://[^\n]*\n\s*)*pcVolatile\(\);~', $l) === 1,
+        'list.php 的 404 分支必须跟一个 pcVolatile()');
+});
+
+t('【1.5.7】学习图片域名不再每次 pcClear（请求末统一清）', static function (): void {
+    $f = t_code('includes/functions.php');
+    ok(str_contains($f, 'register_shutdown_function'), 'learnImgHost 应把 pcClear 推迟到请求末');
+    // 判据：learnImgHost 的函数体里不得再有顶层的 pcClear()（回调里的允许）。
+    // 取函数体：从 function learnImgHost 到下一个顶格 '}' 行。
+    $fc = (string) preg_replace('!/\*.*?\*/|//[^\n]*!s', '', $f);
+    $pos = strpos($fc, 'function learnImgHost');
+    ok($pos !== false, '应能找到 learnImgHost 函数');
+    $after = substr($fc, $pos);
+    $lines = explode("\n", $after);
+    $body = '';
+    foreach ($lines as $ln) {
+        if (preg_match('/^}/', $ln)) { break; }
+        $body .= $ln . "\n";
+    }
+    // 顶格（缩进 4 空格 = 函数体第一层）的 pcClear() 才是「每次直接清」；
+    // 回调里的缩进更深（12 空格）。
+    ok(!preg_match('/^    pcClear\(\);/m', $body),
+        'learnImgHost 的函数体顶层不应再有 pcClear() —— 已改成请求末统一清');
+});
+
 finish();
 

@@ -9,7 +9,7 @@ if (!$playUrls) {
     return;
 }
 ?>
-<script src="static/js/hls.min.js"></script>
+<script src="static/js/hls.min.js?v=<?= h(APP_VERSION) ?>"></script>
 <script>
 // 播放器逻辑：优先 hls.js，Safari 原生支持 m3u8
 (function () {
@@ -21,7 +21,7 @@ if (!$playUrls) {
     function loadHlsThen(url) {
         // CDN 未加载成功时动态注入一次，加载完再播放
         const s = document.createElement('script');
-        s.src = 'static/js/hls.min.js';
+        s.src = 'static/js/hls.min.js?v=<?= h(APP_VERSION) ?>';
         s.onload = () => play(url);
         s.onerror = () => alert('播放组件加载失败，请检查网络后重试');
         document.head.appendChild(s);

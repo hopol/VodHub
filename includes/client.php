@@ -71,7 +71,16 @@ class VodClient {
      * 清空接口缓存后的第一波访问 = N 个源**串行**、每个最多 4 秒，
      * 15 个源最坏 60 秒 —— 必然撞上网关超时，表现为**短暂 502**（2026-09-29 线上实测）。
      */
-    private const WARM_BUDGET_DEFAULT = 6.0;
+    /**
+     * 首页补拉预算的默认值（秒）。**1.5.7：三处默认值统一到这里** ——
+     * UI（maintenance.php 的 setting('warm_budget', '2')）、保存
+     * （admin-actions.php 的 intval($post['warm_budget'] ?? 6)）、读取
+     * （这里）原先各写各的（6 / 2 / 6），新库没这一行时前台用 6 秒、
+     * 后台却显示选中「2 秒（推荐）」。现在全部走这个常量。
+     */
+    public const WARM_BUDGET_DEFAULT = 2.0;
+    /** 补拉预算的可配置上限（秒）—— UI 只给 0/1/2 三档，保存也按这个钳制 */
+    public const WARM_BUDGET_MAX = 2.0;
     /** 本次请求里首页首次补拉的时刻（PHP 的 static 每请求重置，不用手动清） */
     private static float $warmStart = 0.0;
     /** 本次请求的补拉预算（秒），后台可调，默认 6 */

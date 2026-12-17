@@ -52,6 +52,11 @@ if (!$source || !$detail) {
 
     // ★ 1.5.6：空态返回 404（原来是 200），理由同 list.php
     http_response_code(404);
+    // ★ 1.5.7：404 空态**不得**写静态缓存。1.5.6 加了 404 但没挡写盘：
+    //   renderTemplate() 仍会把这页写进 c/<小时>/play-N-M.html，而 .htaccess
+    //   的 -f 直出读的是纯 HTML 文件 —— **状态码不随文件走**，下一次访问
+    //   既没有 404 也绕过了 PHP。与「空态 404 让搜索引擎别收录」的目标相反。
+    pcVolatile();
 
     // 交给模板展示空状态，模板内部会判断 $detail 是否为空
     $siteTitle = setting('site_title', APP_NAME);

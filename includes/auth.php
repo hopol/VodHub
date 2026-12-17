@@ -218,11 +218,22 @@ function csrfToken(): string {
     return $cached = (string) $_SESSION[SESS_CSRF];
 }
 
-function verifyCsrf(?string $token): bool {
+/**
+ * 校验 CSRF 令牌。
+ *
+ * ⚠ 1.5.7：签名从 `?string $token` 改成 `$token`（mixed），与 `h()` 同一类：
+ *   表单里写 `csrf[]=x` 会把 `$_POST['csrf']` 变成**数组**，而三个调用点
+ *   （admin.php ×2、login.php ×1）都是直接 `verifyCsrf($_POST['csrf'] ?? null)`。
+ *   签名只收 `?string` 时，那是**致命 TypeError**（生产 display_errors=Off → 空体 500）。
+ *   校验函数不该有把整站打死的权限 —— 非字符串一律按「校验失败」处理。
+ */
+function verifyCsrf($token): bool {
+    if (!is_string($token) || $token === '') {
+        return false;
+    }
     sessionStart();
-    return !empty($token)
-        && !empty($_SESSION[SESS_CSRF])
-        && hash_equals($_SESSION[SESS_CSRF], (string) $token);
+    return !empty($_SESSION[SESS_CSRF])
+        && hash_equals((string) $_SESSION[SESS_CSRF], $token);
 }
 
 /**

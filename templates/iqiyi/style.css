@@ -63,10 +63,11 @@ body {
     gap: 18px;
 }
 
-@media (max-width: 1280px) { .vod-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (max-width: 1024px) { .vod-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
-@media (max-width: 768px)  { .vod-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 480px)  { .vod-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* 1.5.7：同 bilibili —— 窄屏用 min(变量, 设计列数)，不再写死字面量 */
+@media (max-width: 1280px) { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--tm-columns, 5)), 5), minmax(0, 1fr)); } }
+@media (max-width: 1024px) { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--tm-columns, 5)), 4), minmax(0, 1fr)); } }
+@media (max-width: 768px)  { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--tm-columns, 5)), 3), minmax(0, 1fr)); } }
+@media (max-width: 480px)  { .vod-grid { grid-template-columns: repeat(min(var(--list-columns, var(--tm-columns, 5)), 2), minmax(0, 1fr)); } }
 
 .vod-card {
     background: var(--tm-card-bg);
